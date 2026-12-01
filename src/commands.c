@@ -297,7 +297,7 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     uint8_t flags = 0;
 
     if (pacote_recebido->tamanho > 0)
-        flags = pacote_recebido->dados_crc;
+        flags = *pacote_recebido->dados_crc;
 
     // Decodifica as flags
     int a = (flags & (1 << 0)) != 0;

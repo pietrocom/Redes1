@@ -32,7 +32,7 @@ static enum comando parse_comando (const char * comando) {
     return INVALIDO;
 }
 
-static int split_input (char *input, char **argv, int max_args) {
+static int split_input (char *input, char **argv) {
     char * save_ptr;    // Usado para salvar o estado apos cada execucao (obs: isso acontece
                         // somente na variante com o _r pois nao usa a variavel estatica da biblioteca)
     char *arg = strtok_r(input, " \t\n", &save_ptr);
@@ -57,7 +57,7 @@ int handle_input (char * input, int soquete, uint8_t *mac_cliente, uint8_t *mac_
     }
 
     char * argv[MAX_ARGS];
-    int argc = split_input(input, argv, MAX_ARGS);
+    int argc = split_input(input, argv);
 
     char * comando = argv[0];
     if (!comando) return 0; // Linha vazia

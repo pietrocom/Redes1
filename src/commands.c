@@ -192,6 +192,8 @@ void lls () {
 
 int cd_cliente (int soquete, char *path, uint8_t *mac_dest, uint8_t *mac_orig) {
 
+    if (!path || path[0] == '\0') return -1;
+
     // Retorna erro caso o caminho seja maior que a mensagem
     if (strlen(path) > CHUNCK_MAX_SIZE) {
         fprintf(stderr, "Erro: caminho maior que o suportado\n");
@@ -220,7 +222,10 @@ int cd_cliente (int soquete, char *path, uint8_t *mac_dest, uint8_t *mac_orig) {
 }
 
 int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig) {
-    if (!pacote_recebido) {fprintf(stderr, "Erro ao processar pacote recebido: ponteiro invalido."); exit(1);}
+    if (!pacote_recebido) {
+        fprintf(stderr, "Erro ao processar pacote recebido: ponteiro invalido.");
+        return -1;
+    }
 
     uint8_t  sequencia = seq(pacote_recebido->seq_tipo);
     uint16_t tamanho   = pacote_recebido->tamanho;
@@ -275,7 +280,7 @@ int ls_cliente (int soquete, int argc, char **argv, uint8_t *mac_dest, uint8_t *
     
     if (status != 0) {
         fprintf(stderr, "Erro ao enviar comando ls para o servidor.\n");
-        return TIPO_ERRO;
+        return -1;
     }
 
     // === RECEBE A RESPOSTA ===
@@ -287,10 +292,12 @@ int ls_cliente (int soquete, int argc, char **argv, uint8_t *mac_dest, uint8_t *
 }
 
 int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig) {
-    (void) pacote_recebido; (void) soquete; (void) mac_dest; (void) mac_orig;
     
     uint8_t  sequencia = seq(pacote_recebido->seq_tipo);
-    uint8_t flags = *pacote_recebido->dados_crc;
+    uint8_t flags = 0;
+
+    if (pacote_recebido->tamanho > 0)
+        flags = pacote_recebido->dados_crc;
 
     // Decodifica as flags
     int a = (flags & (1 << 0)) != 0;
@@ -327,6 +334,8 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     pclose(fp);
 
     int tamanho = tamanho_do_arquivo(tmp);
+
+    if (tamanho == -1) {fprintf(stderr, "Erro ao ler tamanho do arquivo.\n"); fclose (tmp); return -1;}
 
     ack(soquete, mac_dest, mac_orig, sequencia);
 

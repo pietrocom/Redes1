@@ -33,12 +33,12 @@ uint8_t proxima_seq ();
 int send_message (int soquete, uint8_t *mac_dest, uint8_t *mac_orig, uint8_t sequencia, uint8_t tipo, void *dados, uint16_t tamanho_dados);
 
 // Retorna o tamanho lido, 0 (corrompido) ou -1 (timeout).
-// Trata da remocao do enchimento.
-int receive_message (int soquete, uint8_t *meu_mac, struct protocolo *pacote_retorno);
+// Trata da remocao do enchimento, bem como do prazo para timeout, que esta em ms.
+int receive_message (int soquete, uint8_t *meu_mac, struct protocolo *pacote_retorno, long long prazo);
 
 // Aguarda alguma resposta ou da timeout.
 // Retorno: enum resposta.
-int await_response (int soquete, uint8_t * meu_mac, struct protocolo * resposta);
+int await_response (int soquete, uint8_t * meu_mac, struct protocolo * resposta, long long prazo);
 
 // Envia a mesagem e aguarda a resposta, preenchendo *resposta.
 // Caso a resposta recebida seja:

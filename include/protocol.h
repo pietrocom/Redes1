@@ -11,7 +11,7 @@ que serao enviados.
 #define TAM_MINIMO 64
 #define TAM_MAXIMO 128
 
-#define TIMEOUT 300     // Em milisegundos
+#define TIMEOUT 1000     // Em milisegundos
 
 #define MACSERVIDOR {0x02, 0x00, 0x00, 0x00, 0x00, 0x01}
 #define MACCLIENTE  {0x02, 0x00, 0x00, 0x00, 0x00, 0x02}

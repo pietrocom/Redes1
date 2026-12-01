@@ -5,6 +5,7 @@
 #include "protocol.h"
 #include "raw_sockets.h"
 #include "commands.h"
+#include "utils.h"
 
 // --- Defines ---
 
@@ -44,7 +45,7 @@ int run_server(char * interface) {
         uint8_t mac_client[6]   = MACCLIENTE;
         struct protocolo pacote_recebido;
         memset(&pacote_recebido, 0, sizeof(struct protocolo));
-        int recebidos = receive_message(soquete, mac_servidor, &pacote_recebido);
+        int recebidos = receive_message(soquete, mac_servidor, &pacote_recebido, timestamp() + TIMEOUT);
 
 
         // Caso tenha recebido uma mensagem com sucesso

@@ -6,6 +6,7 @@
 #include "protocol.h"
 #include "raw_sockets.h"
 #include "file_chuncker.h"
+#include "utils.h"
 
 
 // --- Funcoes Estaticas ---
@@ -73,7 +74,7 @@ static int recebe_nova (int soquete, uint8_t * meu_mac, uint8_t * outro,
     int status;
     int timeouts = 0;
     while (1) {
-        status = receive_message(soquete, meu_mac, msg);
+        status = receive_message(soquete, meu_mac, msg, timestamp() + TIMEOUT);
         // Caso tenha dado timeout
         if (status == -1) {
             fprintf(stderr, "Recepcao deu timeout, tentando novamente %d/%d.\n", ++timeouts, TENT_MAX_ENVIOS);
@@ -145,14 +146,19 @@ static int recebe_stream (int soquete, uint8_t * meu_mac, uint8_t * outro, uint8
 
     // Se o ACK do FIM se perder, o emissor reenvia o FIM, mas ninguem estaria ouvindo.
     // Por isso continua ouvindo, confirmando de novo cada FIM repetido, ate passarem
-    // 2 timeouts seguidos sem nada chegar. 
-    int status;
-    int silencios = 0;
-    while (silencios < 2) {
-        status = receive_message(soquete, meu_mac, &resposta);
-        if (status == -1) { silencios++; continue; }
-        silencios = 0;
-        if (status > 0 && seq(resposta.seq_tipo) == ultima_seq) ack(soquete, outro, meu_mac, ultima_seq);
+    // 2 timeouts seguidos sem chegar um FIM repetido ou um novo pedido. 
+    long long prazo = timestamp() + 2 * TIMEOUT;
+    while (1) {
+        int status = receive_message(soquete, meu_mac, &resposta, prazo);
+        if (status == -1) break;                            // Acabaram os timeouts de seguranca
+        if (status ==  0) continue;                         // Ignora se corrompida
+        if (seq(resposta.seq_tipo) == ultima_seq) {         // Um FIM repetido foi recebido, o ack original foi perdido
+            ack(soquete, outro, meu_mac, ultima_seq);
+            prazo = timestamp() + 2 * TIMEOUT;              // Renova o timeout para garantir um novo intervalo de seguranca
+            continue;
+        }
+        // So acontece no lado do servidor (so ele recebe pedidos)
+        if (eh_pedido( resposta.seq_tipo & 0x0f )) break;   // Cliente mandou outro comando, portanto recebeu o ack corretamente
     }
 
     return 0;

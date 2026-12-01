@@ -165,12 +165,26 @@ int send_message (int soquete, uint8_t *mac_dest, uint8_t *mac_orig, uint8_t seq
     return enviados;
 }
 
-int receive_message (int soquete, uint8_t *meu_mac, struct protocolo *pacote_retorno) {
+int receive_message (int soquete, uint8_t *meu_mac, struct protocolo *pacote_retorno, long long prazo) {
 
     uint8_t buffer[2 * (19 + 117)];
     uint8_t mensagem[sizeof(buffer)];
 
     while(1) {
+        // Toda vez que entra no laco, calcula o tempo restante para timeout
+        // Receber lixo "reseta" o timeout sem esse calculo
+        long long resta = prazo - timestamp();
+        if (resta <= 0) return -1;
+
+        // Resta esta em milisegundos
+        struct timeval tv = {
+            .tv_sec = resta / 1000,             // Calcula os segundos (somente a parte inteira)
+            .tv_usec = ((resta % 1000) * 1000)  // Calcula os microsegundos (restante fracionario)
+        };
+
+        // Reconfigura o timeout para recebimento
+        setsockopt(soquete, SOL_SOCKET, SO_RCVTIMEO, (char*) &tv, sizeof(tv));
+
         // Recebe e guarda mensagem no buffer
         int recebidos = recv(soquete, buffer, sizeof(buffer), 0);
 
@@ -189,9 +203,9 @@ int receive_message (int soquete, uint8_t *meu_mac, struct protocolo *pacote_ret
     }
 }
 
-int await_response (int soquete, uint8_t * meu_mac, struct protocolo * resposta) {
+int await_response (int soquete, uint8_t * meu_mac, struct protocolo * resposta, long long prazo) {
 
-    int status = receive_message(soquete, meu_mac, resposta);
+    int status = receive_message(soquete, meu_mac, resposta, prazo);
 
     // Timeout
     if (status == -1) return RESP_TIMEOUT;
@@ -221,8 +235,11 @@ int send_and_wait (int soquete, uint8_t * mac_dest, uint8_t * mac_orig, uint8_t 
 
         enum resposta status;
 
+        // Calculado para definir timeout da resposta
+        long long prazo = timestamp() + TIMEOUT;
+
         while (1) {
-            status = await_response(soquete, mac_orig, resposta);
+            status = await_response(soquete, mac_orig, resposta, prazo);
 
             // Nesses casos, a sequencia nao pode ser analisada
             // Sai do laco e reenvia 

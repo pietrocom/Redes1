@@ -217,9 +217,10 @@ int cd_cliente (int soquete, char *path, uint8_t *mac_dest, uint8_t *mac_orig) {
     if (status == -1) { fprintf(stderr, "Nao foi possivel realizar o comando cd.\n"); return -1; }
 
     if (status == 1) {
-        if ((resposta.seq_tipo & 0x0f) == TIPO_ERRO)
+        if ((resposta.seq_tipo & 0x0f) == TIPO_ERRO) {
             fprintf(stderr, "Erro: diretorio invalido ou sem permissao no servidor.\n");
-        else if ((resposta.seq_tipo & 0x0f) == TIPO_OK) {
+            send_message(soquete, mac_dest, mac_orig, seq, TIPO_ACK, NULL, 0); // Confirma recebimento de OK
+        } else if ((resposta.seq_tipo & 0x0f) == TIPO_OK) {
             fprintf(stderr, "Diretorio alterado com sucesso.\n");
             send_message(soquete, mac_dest, mac_orig, seq, TIPO_ACK, NULL, 0); // Confirma recebimento de OK
         } else
@@ -231,18 +232,19 @@ int cd_cliente (int soquete, char *path, uint8_t *mac_dest, uint8_t *mac_orig) {
 }
 
 int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig) {
-    if (!pacote_recebido) {
-        fprintf(stderr, "Erro ao processar pacote recebido: ponteiro invalido.");
-        return -1;
-    }
-
     uint8_t  sequencia = seq(pacote_recebido->seq_tipo);
     uint16_t tamanho   = pacote_recebido->tamanho;
+
+    if (!pacote_recebido) {
+        fprintf(stderr, "Erro ao processar pacote recebido: ponteiro invalido.");
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
+        return -1;
+    }
 
     // Valida o tamanho do caminho recebido
     if (tamanho == 0 || tamanho > CHUNCK_MAX_SIZE) {
         fprintf(stderr, "Caminho invalido no CD.\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
 
@@ -254,13 +256,13 @@ int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     // Muda o diretorio do servidor para o caminho
     if (chdir(caminho) == 0) {
         send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_OK, NULL, 0, NULL);
-        return 0;
     }
 
     // Falha no chdir (diretorio inexistente, sem permissao, etc.)
     fprintf(stderr, "Erro ao mudar de diretorio no servidor\n");
-    send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
-    return -1;
+    send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
+    
+    return 0;
 }
 
 int ls_cliente (int soquete, int argc, char **argv, uint8_t *mac_dest, uint8_t *mac_orig) {
@@ -287,7 +289,14 @@ int ls_cliente (int soquete, int argc, char **argv, uint8_t *mac_dest, uint8_t *
     else
         status = send_and_wait(soquete, mac_dest, mac_orig, seq, TIPO_LS, NULL, 0, &resposta);
     
-    if (status != 0) {
+    if (status == 1) {
+        if ((resposta.seq_tipo & 0x0f) == TIPO_ERRO) {
+            fprintf(stderr, "Erro ao executar comando ls no servidor.\n");
+            send_message(soquete, mac_dest, mac_orig, seq, TIPO_ACK, NULL, 0); // Confirma recebimento de ERRO
+        } else
+            fprintf(stderr, "Resposta inesperada ao comando ls.\n");
+        return -1;
+    } else if (status != 0) {
         fprintf(stderr, "Erro ao enviar comando ls para o servidor.\n");
         return -1;
     }
@@ -322,7 +331,7 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     FILE *fp = popen(cmd, "r");
     if (!fp) {
         fprintf(stderr, "Erro ao executar comando ls no servidor.\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
 
@@ -330,7 +339,7 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     if (!tmp) {
         perror("Erro ao criar arquivo temporario para ls");
         pclose(fp);
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
 
@@ -344,7 +353,11 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
 
     int tamanho = tamanho_do_arquivo(tmp);
 
-    if (tamanho == -1) {fprintf(stderr, "Erro ao ler tamanho do arquivo.\n"); fclose (tmp); return -1;}
+    if (tamanho == -1) {
+        fprintf(stderr, "Erro ao ler tamanho do arquivo.\n");
+        fclose (tmp);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
+    }
 
     ack(soquete, mac_dest, mac_orig, sequencia);
 
@@ -370,6 +383,13 @@ int put_cliente (int soquete, char * path, uint8_t * mac_dest, uint8_t * mac_ori
     int status  = send_and_wait(soquete, mac_dest, mac_orig, seq, TIPO_PUT, nome, strlen(nome), &resposta);
     if (status != 0) {fprintf(stderr, "Erro na comunicacao inicial do PUT.\n"); fclose (file); return -1;}
 
+    if ((resposta.seq_tipo & 0x0f) == TIPO_ERRO) {
+        fprintf(stderr, "Erro ao executar cd\n");
+        send_message(soquete, mac_dest, mac_orig, seq, TIPO_ACK, NULL, 0); // Confirma recebimento do ERRO
+        fclose (file);
+        return -1;
+    }
+
     seq = proxima_seq();
 
     // === SEQUENCIA DE MENSAGENS ===
@@ -386,7 +406,7 @@ int put_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_
 
     if (tamanho == 0 || tamanho > CHUNCK_MAX_SIZE) {
         fprintf(stderr, "Nome de arquivo invalido no PUT.\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
     char nome [CHUNCK_MAX_SIZE + 1];
@@ -396,7 +416,7 @@ int put_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_
     FILE * file = fopen(nome, "wb");   // Cria ou substitui!
     if (!file) {
         fprintf(stderr, "Erro ao criar arquivo no servidor\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
 

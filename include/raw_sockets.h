@@ -22,6 +22,12 @@ enum resposta {
 // Funcao de autoria do professor Eduardo Todt do DINF. Acessivel no site do mesmo.
 int cria_raw_socket (char * nome_interface_rede);
 
+// Iguala o contador de sequencia deste lado a s. O proximo proxima_seq() retorna s + 1.
+// Cada lado numera suas mensagens com o proprio contador. Quando um lado envia uma serie
+// de mensagens que continua a numeracao comecada pelo outro, os contadores precisam ser
+// igualados
+void iguala_seq (uint8_t s);
+
 // Retorna o proximo numero de sequencia.
 uint8_t proxima_seq ();
 

@@ -28,5 +28,10 @@ int put_cliente (int soquete, char * path, uint8_t * mac_dest, uint8_t * mac_ori
 // put (servidor)
 int put_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig);
 
+// get (cliente)
+int get_cliente (int soquete, char * path, uint8_t * mac_dest, uint8_t * mac_orig);
+
+// get (servidor)
+int get_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig);
 
 #endif

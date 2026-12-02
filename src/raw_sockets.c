@@ -106,6 +106,10 @@ static int remove_enchimento (uint8_t * pacote, int tam_atual, uint8_t * quadro)
 
 // --- Funcoes da API ---
 
+void iguala_seq (uint8_t s) {
+    seq_cliente = s & 0x0F;
+}
+
 uint8_t proxima_seq () { 
     seq_cliente = (seq_cliente + 1) & 0x0F;     // Reinicia quando passa de 15
     return seq_cliente; 

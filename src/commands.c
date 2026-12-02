@@ -232,14 +232,14 @@ int cd_cliente (int soquete, char *path, uint8_t *mac_dest, uint8_t *mac_orig) {
 }
 
 int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_dest, uint8_t *mac_orig) {
-    uint8_t  sequencia = seq(pacote_recebido->seq_tipo);
-    uint16_t tamanho   = pacote_recebido->tamanho;
 
     if (!pacote_recebido) {
         fprintf(stderr, "Erro ao processar pacote recebido: ponteiro invalido.");
-        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
         return -1;
     }
+
+    uint8_t  sequencia = seq(pacote_recebido->seq_tipo);
+    uint16_t tamanho   = pacote_recebido->tamanho;
 
     // Valida o tamanho do caminho recebido
     if (tamanho == 0 || tamanho > CHUNCK_MAX_SIZE) {
@@ -256,13 +256,14 @@ int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     // Muda o diretorio do servidor para o caminho
     if (chdir(caminho) == 0) {
         send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_OK, NULL, 0, NULL);
+        return 0;
     }
 
     // Falha no chdir (diretorio inexistente, sem permissao, etc.)
     fprintf(stderr, "Erro ao mudar de diretorio no servidor\n");
     send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0, NULL);
-    
-    return 0;
+
+    return -1;
 }
 
 int ls_cliente (int soquete, int argc, char **argv, uint8_t *mac_dest, uint8_t *mac_orig) {

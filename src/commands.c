@@ -239,7 +239,7 @@ int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     // Valida o tamanho do caminho recebido
     if (tamanho == 0 || tamanho > CHUNCK_MAX_SIZE) {
         fprintf(stderr, "Caminho invalido no CD.\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
         return -1;
     }
 
@@ -250,13 +250,13 @@ int cd_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
 
     // Muda o diretorio do servidor para o caminho
     if (chdir(caminho) == 0) {
-        ack(soquete, mac_dest, mac_orig, sequencia);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_OK, NULL, 0, NULL);
         return 0;
     }
 
     // Falha no chdir (diretorio inexistente, sem permissao, etc.)
     fprintf(stderr, "Erro ao mudar de diretorio no servidor\n");
-    send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+    send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
     return -1;
 }
 
@@ -319,7 +319,7 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     FILE *fp = popen(cmd, "r");
     if (!fp) {
         fprintf(stderr, "Erro ao executar comando ls no servidor.\n");
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
         return -1;
     }
 
@@ -327,7 +327,7 @@ int ls_servidor (struct protocolo * pacote_recebido, int soquete, uint8_t *mac_d
     if (!tmp) {
         perror("Erro ao criar arquivo temporario para ls");
         pclose(fp);
-        send_message(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
+        send_and_wait(soquete, mac_dest, mac_orig, sequencia, TIPO_ERRO, NULL, 0);
         return -1;
     }
 

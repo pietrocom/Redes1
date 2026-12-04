@@ -1,6 +1,6 @@
 /* 
 Trabalho 1 de Redes de Computadores 2026/02. 
-Autores: Camila Shibata (GRR) e Pietro Comin (20241955)
+Autores: Camila Shibata (GRR20245211) e Pietro Comin (GRR20241955)
 */
 
 #include <stdlib.h>
